@@ -81,6 +81,12 @@ const client = new Client({
   partials: [Partials.Message, Partials.Channel, Partials.Reaction]
 });
 
+// Fehler aus asynchronen Discord-Ereignissen dürfen nicht den Prozess beenden.
+// Nur die Nachricht protokollieren: Discord-Fehler können Tokens in URLs enthalten.
+client.on(Events.Error, error => {
+  console.error('Discord-Ereignis fehlgeschlagen:', error.message);
+});
+
 const commands = [
   new SlashCommandBuilder()
     .setName('ban')
@@ -1038,6 +1044,7 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 
   if ((interaction.isStringSelectMenu() || interaction.isButton()) && interaction.customId.startsWith('ticket:create:')) {
+    await interaction.deferReply({ ephemeral: true });
     const parts = interaction.customId.split(':');
     const hasTypeInCustomId = Boolean(ticketTypes[parts[2]]);
     const ticketType = hasTypeInCustomId
@@ -1053,16 +1060,16 @@ client.on(Events.InteractionCreate, async interaction => {
     const ticketTeamRoleId = teamRoleId || 'none';
     const ticketChannel = await interaction.guild.channels.fetch(ticketChannelId).catch(() => null);
     if (!ticketChannel?.isTextBased() || !ticketChannel.threads) {
-      return interaction.reply({ content: 'Der Ticket-Kanal wurde nicht gefunden.', ephemeral: true });
+      return interaction.editReply({ content: 'Der Ticket-Kanal wurde nicht gefunden.' });
     }
-    if (!ticketTypes[ticketType]) return interaction.reply({ content: 'Diese Ticket-Art gibt es nicht.', ephemeral: true });
+    if (!ticketTypes[ticketType]) return interaction.editReply({ content: 'Diese Ticket-Art gibt es nicht.' });
     try {
       const activeThreads = await ticketChannel.threads.fetchActive();
       const existing = activeThreads.threads.find(thread => {
         const details = parseTicketThread(thread);
         return details?.ownerId === interaction.user.id && details.state === 'offen' && details.type === ticketType;
       });
-      if (existing) return interaction.reply({ content: `Du hast bereits ein offenes ${ticketTypes[ticketType].label}-Ticket: <#${existing.id}>`, ephemeral: true });
+      if (existing) return interaction.editReply({ content: `Du hast bereits ein offenes ${ticketTypes[ticketType].label}-Ticket: <#${existing.id}>` });
 
       const ticketId = await getNextTicketNumber(ticketChannel);
 
@@ -1110,10 +1117,10 @@ client.on(Events.InteractionCreate, async interaction => {
           });
         }
       }
-      return interaction.reply({ content: `Dein privates Ticket wurde als Thread erstellt: <#${ticket.id}>`, ephemeral: true });
+      return interaction.editReply({ content: `Dein privates Ticket wurde als Thread erstellt: <#${ticket.id}>` });
     } catch (error) {
-      console.error('Ticket konnte nicht erstellt werden:', error);
-      return interaction.reply({ content: `Ticket konnte nicht erstellt werden: ${error.message}`, ephemeral: true });
+      console.error('Ticket konnte nicht erstellt werden:', error.message);
+      return interaction.editReply({ content: 'Ticket konnte nicht erstellt werden. Bitte informiere das Serverteam.' }).catch(replyError => console.error('Ticket-Antwort fehlgeschlagen:', replyError.message));
     }
   }
 
