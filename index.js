@@ -1403,9 +1403,14 @@ client.on(Events.InteractionCreate, async interaction => {
             return interaction.reply({ content: `Die Schließungsanfrage wurde gesendet. Ohne Antwort wird die Bewerbung in ${minutes} Minuten geschlossen.`, ephemeral: true });
           }
           const reason = interaction.options.getString('grund') || 'Kein Grund angegeben.';
+          await interaction.reply({ content: 'Die Bewerbung wird geschlossen und archiviert.', ephemeral: true });
           await closeApplicationThread(interaction.channel, interaction.user, reason);
-          return interaction.reply({ content: 'Die Bewerbung wurde geschlossen und archiviert.', ephemeral: true });
+          return;
         } catch (error) {
+          if (interaction.replied || interaction.deferred) {
+            console.error('Bewerbung konnte nicht geschlossen werden:', error);
+            return interaction.followUp({ content: `Bewerbung konnte nicht geschlossen werden: ${error.message}`, ephemeral: true }).catch(console.error);
+          }
           return interaction.reply({ content: `Bewerbung konnte nicht geschlossen werden: ${error.message}`, ephemeral: true });
         }
       }
@@ -1419,9 +1424,14 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       try {
         const reason = interaction.options.getString('grund') || null;
+        await interaction.reply({ content: `${ticketNumberLabel(ticket)} wird geschlossen.`, ephemeral: true });
         await closeTicket(interaction.channel, ticket, interaction.user, reason);
-        return interaction.reply({ content: `${ticketNumberLabel(ticket)} wurde sofort geschlossen.`, ephemeral: true });
+        return;
       } catch (error) {
+        if (interaction.replied || interaction.deferred) {
+          console.error('Ticket konnte nicht geschlossen werden:', error);
+          return interaction.followUp({ content: `Ticket konnte nicht geschlossen werden: ${error.message}`, ephemeral: true }).catch(console.error);
+        }
         return interaction.reply({ content: `Ticket konnte nicht geschlossen werden: ${error.message}`, ephemeral: true });
       }
     }
